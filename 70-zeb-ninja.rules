@@ -1,0 +1,2 @@
+# ZEB-Max Ninja 61W: let the logged-in user open the configuration interface.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="5566", ATTRS{idProduct}=="000a", TAG+="uaccess"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Key changes and macros for the wired ZEB-Max Ninja 61
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.local/share/zeb-ninja/zebninja/remapper.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

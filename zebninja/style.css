@@ -1,0 +1,52 @@
+@define-color window_bg_color #15171b;
+@define-color view_bg_color #1b1e23;
+@define-color headerbar_bg_color #15171b;
+@define-color card_bg_color #1e2126;
+@define-color popover_bg_color #262a31;
+@define-color dialog_bg_color #1e2126;
+@define-color window_fg_color #e9ebee;
+
+.panel { background: @card_bg_color; border-radius: 12px; padding: 14px 16px; }
+.name { font-weight: 600; }
+.quiet { color: #9aa1ac; }
+.value { color: #9aa1ac; font-feature-settings: "tnum"; }
+
+.status { padding: 4px 10px; border-radius: 99px; background: @card_bg_color; font-size: 0.9em; }
+.status .dot { min-width: 8px; min-height: 8px; border-radius: 99px; background: #7b828d; }
+.status.on .dot { background: #46d369; }
+.status.off .dot { background: #f0803c; }
+
+.tile { padding: 6px 6px 5px; border-radius: 10px; background: @card_bg_color; font-weight: 500; font-size: 0.88em;
+        box-shadow: inset 0 0 0 1px alpha(white, 0.04); }
+.tile:hover { background: #282c33; }
+.tile:checked { background: #282c33; box-shadow: inset 0 0 0 2px @accent_bg_color; }
+flowboxchild { padding: 0; }
+
+.swatch { min-width: 26px; min-height: 26px; padding: 0; border-radius: 99px; border: 3px solid @card_bg_color;
+          box-shadow: 0 0 0 1px alpha(white, 0.12); }
+.swatch:hover { box-shadow: 0 0 0 1px alpha(white, 0.5); }
+.swatch:checked { box-shadow: 0 0 0 2px white; }
+.swatch.multi { background: conic-gradient(#ff3b3b, #ffd21f, #3ddc5b, #2fd9ee, #3b6cff, #c04dff, #ff3b3b); }
+.swatch.unlit { background: linear-gradient(135deg, #3a3e46 44%, #ff5a4f 45%, #ff5a4f 55%, #3a3e46 56%); }
+
+.segments { background: @card_bg_color; border-radius: 99px; padding: 3px; }
+.segments > button { border-radius: 99px; padding: 5px 16px; background: none; font-weight: 500; }
+.segments > button:hover { background: #282c33; }
+.segments > button:checked { background: @accent_bg_color; color: @accent_fg_color; }
+
+.choice { border-radius: 9px; padding: 7px 11px; background: #282c33; font-weight: 500; }
+.choice:hover { background: #333841; }
+.choice:checked { background: @accent_bg_color; color: @accent_fg_color; }
+
+.macro-item { border-radius: 9px; padding: 9px 12px; background: none; font-weight: 500; }
+.macro-item:hover { background: #282c33; }
+.macro-item:checked { background: #282c33; box-shadow: inset 3px 0 0 @accent_bg_color; }
+
+.record { border-radius: 99px; padding: 6px 16px; }
+.record.live { background: #e5383b; color: white; }
+
+.applybar { padding: 12px 24px; border-top: 1px solid alpha(white, 0.07); }
+.applybar .apply { border-radius: 99px; padding: 8px 22px; }
+
+colorbutton > button { border-radius: 99px; padding: 3px; }
+colorbutton colorswatch, colorbutton colorswatch > overlay { border-radius: 99px; min-width: 34px; min-height: 22px; }
