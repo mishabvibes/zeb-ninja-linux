@@ -1,2 +1,5 @@
 # ZEB-Max Ninja 61W: let the logged-in user open the configuration interface.
 KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="5566", ATTRS{idProduct}=="000a", TAG+="uaccess"
+
+# Wired ZEB-Max Ninja 61: let the "input" group decide when this keyboard sleeps, which is what turns its light off.
+ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0603", ATTR{idProduct}=="9800", RUN+="/bin/sh -c 'cd /sys%p/power && chgrp input control autosuspend_delay_ms && chmod g+w control autosuspend_delay_ms'"

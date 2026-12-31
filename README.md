@@ -7,11 +7,11 @@ Zebronics. Use it at your own risk.
 | | 61W (USB `5566:000a`) | 61, wired (USB `0603:9800`) |
 |---|---|---|
 | Keys, macros, blocked keys | stored in the keyboard | done by Linux, on this computer only |
-| Lighting | from the app | only on the keyboard, with Fn |
+| Lighting | from the app | off, on and auto-off from the app; the rest on the keyboard, with Fn |
 
-**Testing so far:** the 61W only on a simulated keyboard. On a real wired 61, changing a normal key works; the Fn
-combinations are not confirmed yet. The app shows the pages for the keyboard that is plugged in, and `lsusb` shows
-which one that is.
+**Testing so far:** the 61W only on a simulated keyboard. On a real wired 61, changing a normal key works, and so does
+the method behind the light control; the Fn combinations are not confirmed yet. The app shows the pages for the
+keyboard that is plugged in, and `lsusb` shows which one that is.
 
 ![The lighting page for the 61W, in demo mode](docs/lighting-61w.png)
 
@@ -37,20 +37,27 @@ Command line:
     zeb-ninja modes
     zeb-ninja light --mode 6 --brightness 80
     zeb-ninja light --mode 0 --color ff8800
+    zeb-ninja light --off            # wired 61; also --on
+    zeb-ninja light --off-after 60   # wired 61; seconds without typing, 0 for never
     zeb-ninja apply-keys
     zeb-ninja reset --yes
 
-Connect the 61W by USB cable and press Fn+T for wired mode. `light` and `modes` are for the 61W only.
+Connect the 61W by USB cable and press Fn+T for wired mode. `modes` and the other `light` options are for the 61W only.
 
 ## The wired 61
 
-Zebronics lists no software for this keyboard, so nothing is ever sent to it except the Caps Lock light. A background service,
-`zeb-ninja-keys`, takes the keyboard over and types the changed keys on a virtual one. It runs as you from login,
-so the login screen is not affected, and it leaves the keyboard alone while there is nothing to change.
+Zebronics lists no software for this keyboard and its own protocol is unknown, so the app uses only what every USB
+keyboard understands. A background service, `zeb-ninja-keys`, takes the keyboard over and types the changed keys on a
+virtual one. It runs as you from login, so the login screen is not affected, and it leaves the keyboard alone while
+there is nothing to change.
 
 - Fn itself cannot be changed, only the Fn combinations that are printed on the keys.
 - It needs your user to be in the `input` group. `install.sh` checks this.
-- Its light colours are fixed in the hardware. What is known about the rest: [docs/max-ninja-61.md](docs/max-ninja-61.md).
+- **Light:** the app can turn it off, or do that by itself when you stop typing. It does so by letting the keyboard
+  sleep, so the next key press brings the light back, in the same mode. Linux does not let a keyboard sleep while Caps
+  Lock is on. `install.sh` adds a udev rule for this, which lets the `input` group change this keyboard's power settings.
+- The light's colours are fixed in the hardware, and there is no known way to choose the mode, brightness or speed from a
+  computer. What is known: [docs/max-ninja-61.md](docs/max-ninja-61.md).
 - To pause it: `systemctl --user stop zeb-ninja-keys`. To see problems: `systemctl --user status zeb-ninja-keys`.
 
 ## What works on the 61W
@@ -81,7 +88,7 @@ keyboard cannot report them back, so Apply on the Keys page replaces whatever it
     rm -r ~/.local/share/zeb-ninja ~/.local/bin/zeb-ninja
     rm ~/.local/share/applications/io.github.zebninja.Linux.desktop
     rm ~/.local/share/icons/hicolor/scalable/apps/io.github.zebninja.Linux.svg
-    sudo rm /etc/udev/rules.d/70-zeb-ninja.rules      # 61W
+    sudo rm /etc/udev/rules.d/70-zeb-ninja.rules
 
 For the wired 61, first run:
 

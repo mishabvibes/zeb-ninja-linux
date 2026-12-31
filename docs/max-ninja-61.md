@@ -29,7 +29,9 @@ Unknown; the evidence is mixed, and only the marking on the chip can settle it.
   compared have 8.
 
 It is a stock controller rather than one made for Zebronics: [other owners](https://linux-hardware.org/?id=usb:0603-9800)
-of `0603:9800` have reported it, one with the same descriptors and the newer version 2.28.
+of `0603:9800` have reported it, one with the same descriptors and the newer version 2.28. The Brazilian TGT Sherman
+Mini has the same ID; its owner [asked OpenRGB for support](https://gitlab.com/CalcProgrammer1/OpenRGB/-/issues/5900) in
+September 2026, also without knowing the protocol.
 
 ## Light
 
@@ -38,10 +40,16 @@ of `0603:9800` have reported it, one with the same descriptors and the newer ver
   row always has the same one. Each row evidently has LEDs of a single colour, so no software can change the colours. At
   most it could change modes, speed and brightness, which the Fn keys already do, or which keys are lit.
 
+- **Sleep turns the light off.** When Linux lets the keyboard sleep (USB autosuspend) the light goes out. It comes back in
+  the same mode when Linux wakes it or a key is pressed, and that key press is not lost. Tested by an owner with
+  `tools/light61.py` on version 2.26. This is what the app's light control uses.
+- The lock lights (Num, Caps, Scroll, Compose, Kana) do not affect it.
+
 ## Software
 
 None is known. Zebronics offers programs for the 61W and 104W, but not for this model. A search for the ID `0603:9800`
-in the 11 keyboard and mouse programs on its driver page found nothing.
+in the 11 keyboard and mouse programs on its driver page found nothing. TGT's driver page has no program for its
+Sherman keyboards either.
 
 ## Ways forward
 

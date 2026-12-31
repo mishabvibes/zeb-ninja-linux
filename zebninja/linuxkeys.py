@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import signal
 import time
 from pathlib import Path
 
@@ -15,6 +16,7 @@ MODIFIERS = {"Ctrl": 29, "Shift": 42, "Alt": 56, "Win": 125, "RCtrl": 97, "RShif
 MEDIA = {"Play/Pause": 164, "Stop": 166, "Previous": 165, "Next": 163, "Volume up": 115, "Volume down": 114, "Mute": 113}
 MOUSE = {"Left click": 0x110, "Right click": 0x111, "Middle click": 0x112, "Button 4": 0x113, "Button 5": 0x114}
 SCROLL = {"Scroll up": 1, "Scroll down": -1}
+LIGHT_SETUP = "Light control is not set up. Connect the keyboard and run ./install.sh again."
 LOCKS = {"lock_win": "win", "lock_alt_tab": "alt_tab", "lock_alt_f4": "alt_f4"}
 
 # The keyboard handles Fn itself, so Linux only sees the combinations that type something of their own. These are
@@ -133,12 +135,47 @@ class LinuxKeyboard:
     def factory_reset(self):
         self._update(keys={}, block=[])
 
+    # The light can only go off, by letting the keyboard sleep, and come back on.
+
+    @classmethod
+    def light(cls):
+        """("on", "off" or None while unknown, whether it can be controlled, seconds without typing until it goes off)"""
+        try:
+            status = json.loads(remapper.STATUS.read_text())
+        except (OSError, ValueError):
+            status = {}
+        return status.get("light"), status.get("light_ready", False), cls._load().get("light_idle", 0)
+
+    def set_light_idle(self, seconds):
+        self._need_light()
+        self._update(light_idle=seconds)
+
+    def switch_light(self, on):
+        """Off lasts until a key is pressed."""
+        status = self._need_light()
+        os.kill(status["pid"], signal.SIGUSR2 if on else signal.SIGUSR1)
+        deadline = time.monotonic() + 7
+        while time.monotonic() < deadline:
+            now = self.status()
+            if now["light_done"] != status["light_done"]:
+                if now["light_error"]:
+                    raise KeyboardError(now["light_error"])
+                return
+            time.sleep(0.05)
+        raise KeyboardError("The background service does not answer.")
+
+    def _need_light(self):
+        status = self.status()
+        if not status.get("light_ready"):
+            raise KeyboardError(LIGHT_SETUP)
+        return status
+
 
 class DemoLinuxKeyboard(LinuxKeyboard):
     """Accepts every change and does nothing with it."""
 
     def __init__(self):
-        self.device, self.config = "demo", {}
+        self.device, self.config, self.lit = "demo", {}, True
 
     def status(self):
         return {"active": bool(self.config.get("keys") or self.config.get("block"))}
@@ -148,6 +185,15 @@ class DemoLinuxKeyboard(LinuxKeyboard):
 
     def _update(self, **changes):
         self.config.update(changes)
+
+    def light(self):
+        return "on" if self.lit else "off", True, self.config.get("light_idle", 0)
+
+    def set_light_idle(self, seconds):
+        self._update(light_idle=seconds)
+
+    def switch_light(self, on):
+        self.lit = on
 
 
 def is_wired_61(find_61w):

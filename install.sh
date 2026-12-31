@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs for the current user. The 61W also needs a udev rule, which uses sudo.
-# The wired 61 gets a background service instead, run as you and started when you log in.
+# Installs for the current user, plus a udev rule that gives access to the keyboard, which uses sudo.
+# The wired 61 also gets a background service, run as you and started when you log in.
 set -eu
 cd "$(dirname "$0")"
 
@@ -12,7 +12,8 @@ python3 -c 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Adw
 
 plugged_in() {
     for d in /sys/bus/usb/devices/*/idVendor; do
-        [ "$(cat "$d")" = "$1" ] && [ "$(cat "${d%idVendor}idProduct")" = "$2" ] && return 0
+        usb="${d%/idVendor}"
+        [ "$(cat "$d")" = "$1" ] && [ "$(cat "$usb/idProduct")" = "$2" ] && return 0
     done
     return 1
 }
@@ -60,11 +61,22 @@ if [ "$model" = 61 ]; then
     systemctl --user daemon-reload
     systemctl --user enable zeb-ninja-keys.service
     systemctl --user restart zeb-ninja-keys.service
-    echo "Done. Run: zeb-ninja"
-else
-    echo "Installing the udev rule (needs sudo)..."
-    sudo install -m 644 70-zeb-ninja.rules /etc/udev/rules.d/70-zeb-ninja.rules
-    sudo udevadm control --reload
-    sudo udevadm trigger --subsystem-match=hidraw
-    echo "Done. Replug the keyboard, then run: zeb-ninja"
 fi
+
+rule=/etc/udev/rules.d/70-zeb-ninja.rules
+if ! cmp -s 70-zeb-ninja.rules "$rule" || { [ "$model" = 61 ] && ! [ -w "$usb/power/control" ]; }; then
+    echo "Installing the udev rule (needs sudo)..."
+    if ! sudo install -m 644 70-zeb-ninja.rules "$rule"; then
+        [ "$model" = 61 ] && echo "Keys and macros work, but the light can't be controlled. Run this again to set that up."
+        exit 1
+    fi
+    sudo udevadm control --reload
+    if [ "$model" = 61 ]; then
+        sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=0603 --attr-match=idProduct=9800
+        sudo udevadm settle
+    else
+        sudo udevadm trigger --subsystem-match=hidraw
+        echo "Replug the keyboard."
+    fi
+fi
+echo "Done. Run: zeb-ninja"

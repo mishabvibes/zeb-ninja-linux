@@ -11,7 +11,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import keys as K  # noqa: E402
 from .effects import STEADY  # noqa: E402
-from .linuxkeys import FN_CODES, FN_LEGENDS, DemoLinuxKeyboard, LinuxKeyboard, is_wired_61  # noqa: E402
+from .linuxkeys import FN_CODES, FN_LEGENDS, LIGHT_SETUP, DemoLinuxKeyboard, LinuxKeyboard, is_wired_61  # noqa: E402
 from .profile import Profile  # noqa: E402
 from .protocol import (CUSTOM_MODE, MAX_DELAY, MAX_MACROS, MEDIA, MODES, MODES_BY_ID, MODIFIERS, MOUSE,  # noqa: E402
                        DemoTransport, Keyboard, KeyboardError, Settings, build_macros, find_device)
@@ -133,7 +133,7 @@ class Window(Adw.ApplicationWindow):
                  ("macros", "Macros", "media-playlist-repeat-symbolic", self.macros_page),
                  ("settings", "Settings", "emblem-system-symbolic", self.settings_page)]
         if self.wired_61:
-            pages = [*pages[1:3], ("shortcuts", "Lighting", "display-brightness-symbolic", self.shortcuts_page), pages[3]]
+            pages = [*pages[1:3], ("shortcuts", "Lighting", "display-brightness-symbolic", self.wired_light_page), pages[3]]
         for name, title, icon, build in pages:
             self.stack.add_titled_with_icon(build(), name, title, icon)
         self.stack.connect("notify::visible-child", lambda *_: self.page_changed())
@@ -246,6 +246,8 @@ class Window(Adw.ApplicationWindow):
         self.stop_recording()
         self.update_board()
         self.update_apply_bar()
+        if self.wired_61:
+            self.show_wired_light()
 
     def key_picked(self, index):
         page = self.stack.get_visible_child_name()
@@ -520,16 +522,87 @@ class Window(Adw.ApplicationWindow):
             self.sent("Lighting applied")
         self.submit(lambda kb: kb.write_custom(s, colors) if s.mode == CUSTOM_MODE else kb.write_settings(s), done)
 
-    def shortcuts_page(self):
-        """The wired 61 has no lighting controls that a computer can reach, so show the ones it does have."""
-        group = Adw.PreferencesGroup(title="Change the lighting on the keyboard", description="There is no known way to do "
-                                     "it from a computer. Hold Fn and press one of the highlighted keys.")
+    IDLE = [(0, "Never"), (5, "After 5 seconds"), (30, "After 30 seconds"), (60, "After 1 minute"),
+            (300, "After 5 minutes"), (900, "After 15 minutes")]
+
+    def wired_light_page(self):
+        """On the wired 61, a computer can only turn the light off and on, so also show the shortcuts for the rest."""
+        self.wired_light = Adw.PreferencesGroup(title="From this computer")
+        self.light_row = Adw.ActionRow(title="Light")
+        self.light_button = Gtk.Button(valign=Gtk.Align.CENTER)
+        self.light_button.connect("clicked", lambda *_: self.switch_light())
+        self.light_row.add_suffix(self.light_button)
+        self.idle_row = Adw.ComboRow(title="Turn off when not typing", subtitle="Any key brings it back in the same mode. "
+                                     "It stays on while Caps Lock is on.")
+        self.idle_row.connect("notify::selected", self.idle_picked)
+        self.idle, self.idle_values = None, []
+        for row in (self.light_row, self.idle_row):
+            self.wired_light.add(row)
+        self.light_on, self.light_busy = True, False
+        GLib.timeout_add(500, self.show_wired_light)
+
+        group = Adw.PreferencesGroup(title="On the keyboard", description="Hold Fn and press one of the highlighted keys. "
+                                     "The colours are fixed.")
         for title, shortcut in (("Next lighting mode", "Fn  +  \\"), ("Lights on or off", "Fn  +  P"),
                                 ("Dimmer, brighter", "Fn  +  [    Fn  +  ]"), ("Slower, faster", "Fn  +  ;    Fn  +  '")):
             row = Adw.ActionRow(title=title)
             row.add_suffix(label(shortcut, "name"))
             group.add(row)
-        return self.page(group)
+        return self.page(box(self.wired_light, group, spacing=24, vertical=True))
+
+    def show_wired_light(self):
+        """Keep the page up to date: the light also changes by itself."""
+        if self.closed:
+            return False
+        if self.stack.get_visible_child_name() == "shortcuts" and not self.light_busy:
+            state, ready, idle = (self.demo or LinuxKeyboard).light()
+            self.light_on = state != "off"
+            self.light_row.set_subtitle({"on": "On", "off": "Off until you press a key"}.get(state, ""))
+            self.light_button.set_label("Turn off" if self.light_on else "Turn on")
+            self.wired_light.set_description(None if ready else LIGHT_SETUP)
+            for row in (self.light_row, self.idle_row):
+                row.set_sensitive(ready)
+            if idle != self.idle:
+                self.show_idle(idle)
+        return True
+
+    def show_idle(self, seconds):
+        """Select a time in the list, adding it if it was set on the command line."""
+        self.idle, choices = seconds, dict(self.IDLE)
+        choices.setdefault(seconds, f"After {seconds} seconds")
+        self.light_busy = True
+        self.idle_values = sorted(choices)
+        self.idle_row.set_model(Gtk.StringList.new([choices[value] for value in self.idle_values]))
+        self.idle_row.set_selected(self.idle_values.index(seconds))
+        self.light_busy = False
+
+    def light_job(self, job, text):
+        """Run a light change. What goes wrong with the light alone is no reason to call the keyboard not ready."""
+        self.light_busy = True
+
+        def attempt(kb):
+            try:
+                job(kb)
+            except KeyboardError as e:
+                return str(e)
+
+        def done(problem):
+            self.light_busy, self.idle = False, None
+            self.show_wired_light()
+            self.toast(problem) if problem else self.sent(text)
+
+        self.submit(attempt, done, lambda: done("The light was not changed"))
+
+    def switch_light(self):
+        on = not self.light_on
+        self.light_job(lambda kb: kb.switch_light(on), "Light on" if on else "Light off until you press a key")
+
+    def idle_picked(self, *_):
+        if self.light_busy or self.idle_row.get_selected() >= len(self.idle_values):
+            return
+        seconds = self.idle_values[self.idle_row.get_selected()]
+        self.light_job(lambda kb: kb.set_light_idle(seconds), "The light turns off when you stop typing" if seconds else
+                       "The light stays on")
 
     # --- keys ---
 
